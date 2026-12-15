@@ -22,6 +22,7 @@ from homeassistant.helpers.update_coordinator import (
 )
 
 from .const import DOMAIN
+from .vehicle_data import sensor_value
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,6 +48,32 @@ async def async_setup_entry(
                 entities.append(GPSLiveBatterySensor(coordinator, device, imei))
     
     async_add_entities(entities)
+
+    discovered = set()
+
+    def discover_vehicle_sensors():
+        new_entities = []
+        for device in coordinator.data:
+            imei = device.get("imei")
+            if not imei:
+                continue
+            for definition in device.get("sensors") or []:
+                if not isinstance(definition, dict):
+                    continue
+                sensor_id = definition.get("sensorId")
+                if sensor_id is None or not definition.get("param"):
+                    continue
+                if definition.get("resultType") not in ("value", "logic"):
+                    continue
+                key = (imei, sensor_id)
+                if key not in discovered:
+                    discovered.add(key)
+                    new_entities.append(GPSLiveVehicleSensor(coordinator, device, imei, definition))
+        if new_entities:
+            async_add_entities(new_entities)
+
+    discover_vehicle_sensors()
+    config_entry.async_on_unload(coordinator.async_add_listener(discover_vehicle_sensors))
 
 
 class GPSLiveSensorBase(CoordinatorEntity, SensorEntity):
@@ -82,6 +109,46 @@ class GPSLiveSensorBase(CoordinatorEntity, SensorEntity):
                 break
         
         super()._handle_coordinator_update()
+
+
+class GPSLiveVehicleSensor(GPSLiveSensorBase):
+    """A sensor named and described by GPSLive, including OBD readings."""
+
+    def __init__(self, coordinator, device, imei, definition):
+        super().__init__(coordinator, device, imei)
+        self._sensor_id = definition["sensorId"]
+        self._attr_unique_id = f"gpslive_{imei}_sensor_{self._sensor_id}"
+        self._attr_name = f"{device.get('name', 'Device')} {definition.get('name') or definition['param']}"
+        self._attr_icon = "mdi:car-info"
+
+    @property
+    def definition(self):
+        return next((item for item in self._device.get("sensors", [])
+                     if isinstance(item, dict) and item.get("sensorId") == self._sensor_id), {})
+
+    @property
+    def available(self):
+        return (super().available and bool(self.definition)
+                and any(item.get("imei") == self._imei for item in self.coordinator.data))
+
+    @property
+    def native_unit_of_measurement(self):
+        if self.definition.get("resultType") == "value":
+            return self.definition.get("units") or None
+        return None
+
+    @property
+    def native_value(self):
+        return sensor_value(self._device, self.definition)
+
+    @property
+    def extra_state_attributes(self):
+        definition = self.definition
+        return {
+            "parameter": definition.get("param"),
+            "conversion_required": bool(str(definition.get("formula") or "").strip()),
+            "last_update": self._device.get("dtTracker"),
+        }
 
 
 class GPSLiveOdometerSensor(GPSLiveSensorBase):
