@@ -1,5 +1,30 @@
 # GPSLive Integration for Home Assistant
 
+## Vehicle sensor development in this fork
+
+This fork adds discovery of the sensors configured for each tracker in GPSLive,
+using `/v1/devices` alongside `/v1/devices/list`. Sensor names, parameter keys and
+units come from GPSLive rather than an assumed list of OBD parameters. RPM,
+temperature, fuel and vehicle voltage therefore appear only when the tracker
+reports them and a corresponding sensor is configured in GPSLive.
+
+Numeric (`value`) and labelled status (`logic`) definitions are supported. New
+definitions are discovered on subsequent refreshes without restarting. Missing,
+invalid or non-finite readings are unknown. Zero is preserved as a valid reading.
+
+**Development limitation:** sensors with a non-empty GPSLive conversion formula
+return unknown and expose `conversion_required: true`. Formula syntax and the
+separate `/v1/devices/sensor-values` response need validation with real account
+data before converted readings can be supported safely. No remote formula is
+executed. This branch has synthetic parsing tests but has not been tested against
+a live GPSLive account or a running Home Assistant instance. It is not yet a
+validated release for installation.
+
+The OpenAPI specification is included in `gpslive.json`. It documents generic
+sensor definitions and parameters, not a universal list of engine readings.
+
+Run parsing tests with `python -m unittest discover -s tests -v`.
+
 A custom Home Assistant integration for GPSLive GPS tracking devices. This integration provides device tracking and allows you to monitor your GPS devices directly in Home Assistant.
 
 ## Features
@@ -18,7 +43,7 @@ A custom Home Assistant integration for GPSLive GPS tracking devices. This integ
 2. Click on "Integrations"
 3. Click the three dots in the top right corner
 4. Select "Custom repositories"
-5. Add this repository URL: `https://github.com/BenWolstencroft/home-assistant-gpslive-integration`
+5. Add this repository URL: `https://github.com/leewilshire/home-assistant-gpslive-integration`
 6. Select category: "Integration"
 7. Click "Add"
 8. Search for "GPSLive" and install
@@ -99,7 +124,7 @@ Each device tracker provides the following attributes:
 ## Support
 
 For issues, feature requests, or questions:
-- [GitHub Issues](https://github.com/BenWolstencroft/home-assistant-gpslive-integration/issues)
+- [GitHub Issues](https://github.com/leewilshire/home-assistant-gpslive-integration/issues)
 
 ## License
 

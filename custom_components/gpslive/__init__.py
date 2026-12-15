@@ -12,6 +12,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .const import CONF_API_KEY, DEFAULT_SCAN_INTERVAL, DOMAIN
 from .gpslive_api import GPSLiveAPI
+from .vehicle_data import merge_devices
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -29,7 +30,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         """Fetch data from API."""
         try:
             devices = await api.get_devices()
-            return devices
+            details = await api.get_devices_detailed()
+            return merge_devices(devices, details)
         except Exception as err:
             raise UpdateFailed(f"Error communicating with API: {err}") from err
     
